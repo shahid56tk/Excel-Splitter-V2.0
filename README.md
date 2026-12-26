@@ -143,6 +143,13 @@ This makes it safe for government, healthcare, education, and any sensitive data
 
 ---
 
+## 👨‍💻 Developer
+
+**Shahid Hussain**  
+Email: [shahid56tk@hotmail.com](mailto:shahid56tk@hotmail.com)
+
+---
+
 ## 📄 License
 
 MIT — free to use, modify, and distribute.
