@@ -1,0 +1,335 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Excel Splitter V2.0</title>
+  <meta name="description" content="Split Excel workbooks by column value. No upload, no server – everything runs in your browser.">
+
+  <!-- Google Fonts: Inter -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+
+  <!-- ── CDN Libraries (pinned exact versions) ──────────────────────────────
+       All libraries are loaded from jsDelivr with SRI hashes.
+       Only the library CODE is downloaded — your Excel data never leaves your browser.
+  ──────────────────────────────────────────────────────────────────────────── -->
+
+  <!-- ExcelJS 4.4.0 – Excel reading/writing with full style support -->
+  <script src="https://cdn.jsdelivr.net/npm/exceljs@4.4.0/dist/exceljs.min.js"
+          integrity="sha256-fknaaFiOJQ27i7oZDSyqirN4fMAoS9odiy+AXE33Qsk="
+          crossorigin="anonymous"
+          onerror="onLibLoadError('ExcelJS')"></script>
+
+  <!-- JSZip 3.10.1 – ZIP file creation in browser -->
+  <script src="https://cdn.jsdelivr.net/npm/jszip@3.10.1/dist/jszip.min.js"
+          integrity="sha256-rMfkFFWoB2W1/Zx+4bgHim0WC7vKRVrq6FTeZclH1Z4="
+          crossorigin="anonymous"
+          onerror="onLibLoadError('JSZip')"></script>
+
+  <!-- FileSaver 2.0.5 – triggers browser Save dialog for Blobs -->
+  <script src="https://cdn.jsdelivr.net/npm/file-saver@2.0.5/dist/FileSaver.min.js"
+          integrity="sha256-xoh0y6ov0WULfXcLMoaA6nZfszdgI8w2CEJ/3k8NBIE="
+          crossorigin="anonymous"
+          onerror="onLibLoadError('FileSaver')"></script>
+
+  <!-- Inline lib-error handler (must run before app.js) -->
+  <script>
+    var _libErrors = [];
+    function onLibLoadError(name) {
+      _libErrors.push(name);
+      var el = document.getElementById('lib-error');
+      var list = document.getElementById('lib-missing-list');
+      if (el && list) {
+        list.textContent = _libErrors.join(', ');
+        el.classList.add('visible');
+      }
+    }
+  </script>
+
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+
+<!-- ── Library load error overlay ───────────────────────────────────────────── -->
+<div id="lib-error" role="alertdialog" aria-modal="true" aria-labelledby="lib-error-title">
+  <div class="modal">
+    <h2 id="lib-error-title" style="color:#dc2626;margin-bottom:0.75rem;">⚠️ Library Failed to Load</h2>
+    <p style="margin-bottom:0.5rem;font-size:0.9rem;color:#374151;">
+      The following required libraries could not be loaded from the CDN:
+      <strong id="lib-missing-list"></strong>
+    </p>
+    <p style="font-size:0.85rem;color:#6b7280;margin-bottom:1rem;">
+      This usually means you are offline or the CDN is unreachable.
+      Please check your internet connection and try again.
+      Your data is never sent to any server.
+    </p>
+    <button id="lib-retry-btn" class="btn btn-primary">🔄 Retry</button>
+  </div>
+</div>
+
+<!-- ── Top navigation bar ────────────────────────────────────────────────────── -->
+<header class="topbar">
+  <span class="topbar-brand">
+    <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+      <rect x="3" y="3" width="18" height="18" rx="2"/>
+      <path d="M3 9h18M9 21V9"/>
+    </svg>
+    Excel Splitter
+    <span class="topbar-badge">v2.0</span>
+  </span>
+  <span class="privacy-pill">
+    <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5">
+      <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/>
+    </svg>
+    Data never leaves your browser
+  </span>
+</header>
+
+<!-- ── Main content ──────────────────────────────────────────────────────────── -->
+<main class="main">
+
+  <!-- Step tracker -->
+  <nav class="steps" aria-label="Progress steps">
+    <div class="step-item active" data-step="0">
+      <div class="step-circle">1</div>
+      <div class="step-label">Upload</div>
+    </div>
+    <div class="step-item" data-step="1">
+      <div class="step-circle">2</div>
+      <div class="step-label">Configure</div>
+    </div>
+    <div class="step-item" data-step="2">
+      <div class="step-circle">3</div>
+      <div class="step-label">Formatting</div>
+    </div>
+    <div class="step-item" data-step="3">
+      <div class="step-circle">4</div>
+      <div class="step-label">Split</div>
+    </div>
+    <div class="step-item" data-step="4">
+      <div class="step-circle">5</div>
+      <div class="step-label">Download</div>
+    </div>
+  </nav>
+
+  <!-- ── STEP 1: Upload ──────────────────────────────────────────────────────── -->
+  <section class="card" id="card-upload">
+    <h2 class="card-title">
+      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2">
+        <path d="M21 15v4a2 2 0 01-2 2H5a2 2 0 01-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/>
+      </svg>
+      Step 1 — Upload Excel File
+    </h2>
+
+    <div id="alert-file" class="alert hidden" role="alert"></div>
+
+    <div class="drop-zone" id="drop-zone" role="button" tabindex="0"
+         aria-label="Upload Excel file by clicking or dropping here">
+      <input type="file" id="file-input" accept=".xlsx,.xls,.csv" aria-label="Choose Excel file">
+      <span class="drop-icon">📂</span>
+      <div class="drop-title">Drag &amp; drop your Excel file here</div>
+      <div class="drop-sub">or click to browse</div>
+      <span class="drop-hint">Supports .xlsx (recommended), .xls, .csv</span>
+    </div>
+
+    <div id="file-info" class="file-info mt-3 hidden">
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+        <path d="M14 2H6a2 2 0 00-2 2v16a2 2 0 002 2h12a2 2 0 002-2V8z"/><polyline points="14 2 14 8 20 8"/>
+      </svg>
+      <span id="file-info-name">filename.xlsx</span>
+      <span class="text-xs text-muted" id="file-info-size"></span>
+    </div>
+
+    <div class="alert alert-info mt-3" style="margin-bottom:0;">
+      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+        <circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/>
+      </svg>
+      <span>🔒 <strong>Your data is 100% private.</strong> No file is uploaded to any server. All processing happens
+        inside your browser using local memory only. This tool is safe for government, health, and sensitive data.</span>
+    </div>
+  </section>
+
+  <!-- ── STEP 2: Configure ──────────────────────────────────────────────────── -->
+  <section class="card hidden" id="card-configure">
+    <h2 class="card-title">
+      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2">
+        <circle cx="12" cy="12" r="3"/><path d="M19.07 4.93a10 10 0 010 14.14M4.93 4.93a10 10 0 000 14.14"/>
+      </svg>
+      Step 2 — Configure Split Settings
+    </h2>
+
+    <div id="alert-configure" class="alert hidden" role="alert"></div>
+
+    <div class="form-row">
+      <div class="form-group">
+        <label class="form-label" for="sheet-select">📋 Worksheet</label>
+        <select class="form-control" id="sheet-select"></select>
+        <div class="form-hint">Select the sheet to split</div>
+      </div>
+      <div class="form-group">
+        <label class="form-label" for="header-row">🔢 Header Row</label>
+        <input type="number" class="form-control" id="header-row" value="1" min="1" max="100">
+        <div class="form-hint">Row number containing column headers (default: 1)</div>
+      </div>
+    </div>
+
+    <div class="form-group">
+      <label class="form-label" for="split-col-select">✂️ Split By Column</label>
+      <select class="form-control" id="split-col-select">
+        <option value="">— Upload a file first —</option>
+      </select>
+      <div class="form-hint">One output file will be created for each unique value in this column</div>
+    </div>
+
+    <!-- Preview table -->
+    <div id="preview-section" class="hidden">
+      <div class="flex items-center gap-2 mt-3" style="margin-bottom:0.5rem;">
+        <strong style="font-size:0.85rem;color:#374151;">🔍 Preview — Unique Values</strong>
+        <span class="text-xs text-muted" id="preview-count"></span>
+      </div>
+      <div class="preview-wrapper">
+        <table class="preview-table">
+          <thead>
+            <tr>
+              <th>Value</th>
+              <th>Row Count</th>
+            </tr>
+          </thead>
+          <tbody id="preview-body"></tbody>
+        </table>
+      </div>
+    </div>
+  </section>
+
+  <!-- ── STEP 3: Conditional Formatting ────────────────────────────────────── -->
+  <section class="card hidden" id="card-cf">
+    <h2 class="card-title">
+      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2">
+        <path d="M12 20h9"/><path d="M16.5 3.5a2.121 2.121 0 013 3L7 19l-4 1 1-4 12.5-12.5z"/>
+      </svg>
+      Step 3 — Conditional Formatting <span class="text-xs text-muted italic">(optional)</span>
+    </h2>
+
+    <div class="toggle-row">
+      <div>
+        <div class="toggle-label">Apply Conditional Formatting</div>
+        <div class="toggle-desc">Highlight cells in the output files based on custom rules</div>
+      </div>
+      <label class="toggle" aria-label="Toggle conditional formatting">
+        <input type="checkbox" id="cf-toggle">
+        <span class="toggle-track"><span class="toggle-thumb"></span></span>
+      </label>
+    </div>
+
+    <div id="cf-settings" class="hidden" style="margin-top:1.25rem;">
+      <div class="form-row">
+        <div class="form-group">
+          <label class="form-label" for="cf-col-select">🎨 Format Column</label>
+          <select class="form-control" id="cf-col-select">
+            <option value="">— Select column to format —</option>
+          </select>
+        </div>
+        <div class="form-group">
+          <label class="form-label">Mode</label>
+          <div class="flex gap-3 mt-1" style="flex-wrap:wrap;">
+            <label class="flex items-center gap-2 text-sm" style="cursor:pointer;">
+              <input type="radio" name="cf-mode" id="cf-mode-native" value="native" checked>
+              Native Excel CF <span class="text-xs text-muted">(editable in Excel)</span>
+            </label>
+            <label class="flex items-center gap-2 text-sm" style="cursor:pointer;">
+              <input type="radio" name="cf-mode" id="cf-mode-static" value="static">
+              Static fill <span class="text-xs text-muted">(baked in)</span>
+            </label>
+          </div>
+        </div>
+      </div>
+
+      <div id="cf-rules-list" class="cf-rules"></div>
+
+      <button class="btn btn-outline btn-sm mt-3" id="add-rule-btn">
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5">
+          <line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/>
+        </svg>
+        Add Rule
+      </button>
+    </div>
+  </section>
+
+  <!-- ── STEP 4: Split & Process ────────────────────────────────────────────── -->
+  <section class="card" id="card-process">
+    <h2 class="card-title">
+      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2">
+        <circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/>
+      </svg>
+      Step 4 — Split &amp; Generate Files
+    </h2>
+
+    <p class="text-sm text-muted" style="margin-bottom:1rem;">
+      Click <strong>Split</strong> to process the file. All formatting, data types, column widths, and styles
+      will be preserved in every output file. Large files are processed in chunks to keep the browser responsive.
+    </p>
+
+    <div class="btn-group">
+      <button class="btn btn-primary btn-lg" id="split-btn">
+        ✂️ Split &amp; Generate Files
+      </button>
+    </div>
+
+    <div id="progress-wrapper" class="progress-wrapper hidden">
+      <div class="progress-label">
+        <span id="progress-status">Starting…</span>
+        <span id="progress-pct">0%</span>
+      </div>
+      <div class="progress-bar-track">
+        <div class="progress-bar-fill" id="progress-fill"></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ── STEP 5: Results & Download ─────────────────────────────────────────── -->
+  <section class="card hidden" id="card-result">
+    <h2 class="card-title">
+      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2">
+        <polyline points="20 6 9 17 4 12"/>
+      </svg>
+      Step 5 — Download Results
+    </h2>
+
+    <div id="alert-rowcount" class="alert hidden" role="alert"></div>
+
+    <div class="summary-grid">
+      <div class="summary-stat">
+        <div class="summary-stat-num" id="summary-files">0</div>
+        <div class="summary-stat-label">Files Created</div>
+      </div>
+      <div class="summary-stat">
+        <div class="summary-stat-num" id="summary-rows">0</div>
+        <div class="summary-stat-label">Output Rows</div>
+      </div>
+      <div class="summary-stat">
+        <div class="summary-stat-num" id="summary-orig">0</div>
+        <div class="summary-stat-label">Original Rows</div>
+      </div>
+    </div>
+
+    <div class="btn-group" style="margin-bottom:1.25rem;">
+      <button class="btn btn-success btn-lg" id="download-all-btn">
+        📦 Download All as ZIP
+      </button>
+    </div>
+
+    <div style="font-size:0.82rem;font-weight:600;color:#374151;margin-bottom:0.5rem;">
+      Individual Downloads:
+    </div>
+    <div id="download-list" class="download-list"></div>
+  </section>
+
+</main>
+
+<!-- ── App JS ────────────────────────────────────────────────────────────────── -->
+<script src="app.js"></script>
+
+</body>
+</html>
