@@ -521,3 +521,46 @@ body {
 .w-full { width: 100%; }
 .hidden { display: none !important; }
 .italic { font-style: italic; }
+
+/* ── Footer ──────────────────────────────────────────────── */
+.footer {
+  border-top: 1px solid var(--gray-200);
+  background: rgba(255, 255, 255, 0.85);
+  backdrop-filter: blur(6px);
+  padding: 1.25rem 1rem;
+  text-align: center;
+  color: var(--gray-600);
+  font-size: 0.85rem;
+}
+.footer-content {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+.footer-dev strong {
+  color: var(--gray-800);
+  font-weight: 600;
+}
+.footer-sep {
+  color: var(--gray-400);
+}
+.footer-email {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  color: var(--primary);
+  text-decoration: none;
+  font-weight: 500;
+  transition: color var(--transition);
+}
+.footer-email:hover {
+  color: var(--primary-dark);
+  text-decoration: underline;
+}
+.footer-sub {
+  margin-top: 0.3rem;
+  font-size: 0.75rem;
+  color: var(--gray-400);
+}
